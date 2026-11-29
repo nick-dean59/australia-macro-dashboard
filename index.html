@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Australia Macro Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface-1: #fcfcfb; --border: rgba(11,11,11,0.10);
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #898781;
+    --grid: #e1e0d9; --axis: #c3c2b7; --band: rgba(42,120,214,0.10);
+    --series-1: #2a78d6; --series-2: #eb6834;
+    --good: #006300; --critical: #d03b3b; --warn-bg: #fff4dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface-1: #1a1a19; --border: rgba(255,255,255,0.10);
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+      --grid: #2c2c2a; --axis: #383835; --band: rgba(57,135,229,0.16);
+      --series-1: #3987e5; --series-2: #d95926;
+      --good: #0ca30c; --critical: #e66767; --warn-bg: #3a2e12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text-primary);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 48px; }
+  header h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header p.lede { margin: 0 0 18px; color: var(--text-secondary); max-width: 78ch; }
+  .status { display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 12px 16px; background: var(--surface-1);
+            border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
+  .status div { display: flex; flex-direction: column; }
+  .status .k { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+  .status .v { font-weight: 600; }
+  .status .ok::before { content: "\2713  "; color: var(--good); }
+  .status .bad::before { content: "!  "; color: var(--critical); font-weight: 800; }
+  .controls { display: flex; align-items: center; gap: 8px; margin: 18px 0 14px; flex-wrap: wrap; }
+  .controls span { color: var(--text-secondary); margin-right: 4px; }
+  .controls button { font: inherit; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+                     background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .name { font-size: 12px; color: var(--text-secondary); }
+  .tile .val { font-size: 26px; font-weight: 650; margin: 2px 0; }
+  .tile .val small { font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-left: 2px; }
+  .tile .sub { font-size: 12px; color: var(--text-muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 16px; margin-top: 16px; }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px 12px; min-width: 0; }
+  .card h2 { font-size: 16px; margin: 0; }
+  .card .headline { color: var(--text-secondary); margin: 2px 0 8px; }
+  .card .headline b { color: var(--text-primary); }
+  .stale { background: var(--warn-bg); border-radius: 6px; padding: 4px 8px; font-size: 12px; margin-bottom: 6px; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .legend i.bar { height: 10px; width: 10px; border-radius: 2px; }
+  .legend i.band { height: 10px; width: 14px; background: var(--band); border: 1px dashed var(--axis); }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart text { font-size: 11px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .chart text.endlabel { fill: var(--text-primary); font-weight: 600; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+         box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 6px 9px; font-size: 12px; white-space: nowrap; display: none; z-index: 2; }
+  .tip .p { color: var(--text-secondary); margin-bottom: 2px; }
+  .tip .row { display: flex; align-items: center; gap: 6px; }
+  .tip .row i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .tip .row b { margin-left: auto; padding-left: 10px; font-variant-numeric: tabular-nums; }
+  dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 12px; margin: 10px 0 4px;
+            padding-top: 10px; border-top: 1px solid var(--grid); color: var(--text-secondary); }
+  dl.meta dt { color: var(--text-muted); }
+  dl.meta dd { margin: 0; overflow-wrap: anywhere; }
+  a { color: var(--series-1); }
+  details { font-size: 12px; margin-top: 4px; }
+  details summary { cursor: pointer; color: var(--text-secondary); }
+  table { border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 2px 10px; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  footer { margin-top: 28px; font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Australia: is inflation returning to target without a hard landing?</h1>
+    <p class="lede">Seven indicators from the Australian Bureau of Statistics and the Reserve Bank of Australia, pulled straight from each agency's own data service.
+      They track inflation against the RBA's 2&ndash;3% target, the cost to growth and jobs, and how interest rates and the currency are responding.</p>
+    <div class="status" id="status"></div>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="controls" role="group" aria-label="Time range">
+    <span>Time range</span>
+    <button data-range="all" aria-pressed="true">Since 2015</button>
+    <button data-range="5">Last 5 years</button>
+    <button data-range="2">Last 2 years</button>
+  </div>
+
+  <div class="grid" id="cards"></div>
+
+  <footer>
+    Data are retrieved by <code>refresh.ps1</code> on a schedule (Windows Task Scheduler or GitHub Actions); this page re-reads the data file every 15 minutes while open.
+    "Last successful refresh" is when the script last fetched every series without error; "latest observation" is the most recent period the agency has published.
+    A refresh can succeed without changing any value if no new data were released.
+  </footer>
+</div>
+
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const DECIMALS = { audusd: 4, bond10: 2, cash: 2 };
+  const SUFFIX = { audusd: ' US$', default: '%' };
+  let range = 'all';
+
+  const dec = id => DECIMALS[id] ?? 1;
+  const fmtVal = (id, v) => v == null ? '–' : v.toFixed(dec(id)) + (id === 'audusd' ? '' : '%');
+  function fmtPeriod(p, id) {
+    let m;
+    if ((m = /^(\d{4})-Q([1-4])$/.exec(p))) return MONTHS[m[2] * 3 - 1] + ' qtr ' + m[1];
+    if ((m = /^(\d{4})-(\d{2})$/.exec(p))) return MONTHS[+m[2] - 1] + ' ' + m[1];
+    if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p))) {
+      return (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1];
+    }
+    return p;
+  }
+  const toTime = d => Date.parse(d + 'T00:00:00Z');
+  function fmtStamp(iso) {
+    if (!iso) return 'never';
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) +
+      '  (' + iso.replace('T', ' ').replace('Z', ' UTC') + ')';
+  }
+  const el = (tag, attrs = {}, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const colorVar = i => `var(--series-${i + 1})`;
+
+  function niceTicks(lo, hi, n = 5) {
+    const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => span / s <= n) || mag * 10;
+    const ticks = [];
+    for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) ticks.push(+t.toFixed(10));
+    return { ticks, step };
+  }
+
+  function rangeStart(data) {
+    if (range === 'all') return toTime(data.sampleStart);
+    const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() - (+range)); return d.getTime();
+  }
+
+  function renderChart(host, ind, data) {
+    host.innerHTML = '';
+    const W = Math.max(300, host.clientWidth), H = 230, m = { l: 40, r: 58, t: 10, b: 24 };
+    const x0 = rangeStart(data);
+    const series = ind.series.map((s, i) => ({ ...s, i, pts: s.points.map(p => ({ t: toTime(p[0]), p: p[1], v: p[2] })).filter(p => p.t >= x0) }));
+    const all = series.flatMap(s => s.pts);
+    if (!all.length) { host.textContent = 'No observations in this range.'; return; }
+    const x1 = Math.max(...all.map(p => p.t));
+    let lo = Math.min(...all.map(p => p.v)), hi = Math.max(...all.map(p => p.v));
+    const ref = ind.reference;
+    if (ref && ref.type === 'zero') { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    if (ref && ref.type === 'band') { lo = Math.min(lo, ref.lo); hi = Math.max(hi, ref.hi); }
+    const pad = (hi - lo) * 0.08 || 0.5; lo -= pad; hi += pad;
+    const { ticks } = niceTicks(lo, hi, 5);
+    lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+    const X = t => m.l + (t - x0) / ((x1 - x0) || 1) * (W - m.l - m.r);
+    const Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': ind.title + ' chart' }, host);
+    // reference band
+    if (ref && ref.type === 'band') {
+      el('rect', { x: m.l, width: W - m.l - m.r, y: Y(ref.hi), height: Y(ref.lo) - Y(ref.hi), fill: 'var(--band)' }, svg);
+    }
+    // grid + y labels
+    ticks.forEach(t => {
+      el('line', { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: Math.abs(t) < 1e-9 && ref && ref.type === 'zero' ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }, svg);
+      const tx = el('text', { x: m.l - 6, y: Y(t) + 4, 'text-anchor': 'end' }, svg);
+      tx.textContent = ind.id === 'audusd' ? t.toFixed(2) : (Number.isInteger(t) ? t : t.toFixed(1));
+    });
+    // x labels: years
+    const y0 = new Date(x0).getUTCFullYear(), y1 = new Date(x1).getUTCFullYear();
+    const yrStep = Math.max(1, Math.ceil((y1 - y0 + 1) / Math.max(2, Math.floor((W - m.l - m.r) / 70))));
+    for (let y = y0; y <= y1; y++) {
+      const t = Date.UTC(y, 0, 1);
+      if (t < x0 || (y - y0) % yrStep) continue;
+      el('line', { x1: X(t), x2: X(t), y1: H - m.b, y2: H - m.b + 4, stroke: 'var(--axis)' }, svg);
+      const tx = el('text', { x: X(t), y: H - 6, 'text-anchor': 'middle' }, svg); tx.textContent = y;
+    }
+    el('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--axis)' }, svg);
+
+    // marks: bars first, lines on top
+    series.filter(s => s.kind === 'bar').forEach(s => {
+      const n = s.pts.length, bw = Math.max(2, Math.min(14, (W - m.l - m.r) / Math.max(n, 1) - 2));
+      s.pts.forEach(p => {
+        const ya = Y(Math.max(0, p.v)), yb = Y(Math.min(0, p.v));
+        el('rect', { x: X(p.t) - bw / 2, y: ya, width: bw, height: Math.max(1, yb - ya), rx: 1.5, fill: colorVar(s.i), opacity: 0.85 }, svg);
+      });
+    });
+    const endLabels = [];
+    series.filter(s => s.kind !== 'bar' && s.pts.length).forEach(s => {
+      let d = '';
+      s.pts.forEach((p, j) => {
+        if (j === 0) d += `M${X(p.t)},${Y(p.v)}`;
+        else if (s.kind === 'step') d += `H${X(p.t)}V${Y(p.v)}`;
+        else d += `L${X(p.t)},${Y(p.v)}`;
+      });
+      el('path', { d, fill: 'none', stroke: colorVar(s.i), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+      const last = s.pts[s.pts.length - 1];
+      el('circle', { cx: X(last.t), cy: Y(last.v), r: 3.5, fill: colorVar(s.i), stroke: 'var(--surface-1)', 'stroke-width': 2 }, svg);
+      endLabels.push({ y: Y(last.v), x: X(last.t), v: last.v, t: last.t });
+    });
+    // direct label only on the most recent line endpoint (selective labelling)
+    if (endLabels.length) {
+      const e = endLabels.sort((a, b) => b.t - a.t)[0];
+      const tx = el('text', { x: e.x + 7, y: e.y + 4, class: 'endlabel' }, svg); tx.textContent = fmtVal(ind.id, e.v);
+    }
+
+    // hover layer
+    const tip = document.createElement('div'); tip.className = 'tip'; host.appendChild(tip);
+    const cross = el('line', { y1: m.t, y2: H - m.b, stroke: 'var(--axis)', 'stroke-width': 1, visibility: 'hidden' }, svg);
+    const dots = series.map(s => el('circle', { r: 4, fill: colorVar(s.i), stroke: 'var(--surface-1)', 'stroke-width': 2, visibility: 'hidden' }, svg));
+    const hit = el('rect', { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: 'transparent' }, svg);
+    const times = [...new Set(all.map(p => p.t))].sort((a, b) => a - b);
+    function move(evt) {
+      const r = svg.getBoundingClientRect(), px = (evt.clientX - r.left) * (W / r.width);
+      let best = times[0];
+      for (const t of times) if (Math.abs(X(t) - px) < Math.abs(X(best) - px)) best = t;
+      cross.setAttribute('x1', X(best)); cross.setAttribute('x2', X(best)); cross.setAttribute('visibility', 'visible');
+      // nearest obs in each series within half a quarter of the hovered time
+      const hits = series.map(s => {
+        let q = null;
+        for (const p of s.pts) if (Math.abs(p.t - best) < 46 * 864e5 && (!q || Math.abs(p.t - best) < Math.abs(q.t - best))) q = p;
+        return q;
+      });
+      const headP = (hits.find(q => q && q.t === best) || hits.find(q => q)).p;
+      let html = '';
+      series.forEach((s, k) => {
+        const q = hits[k];
+        if (!q) { dots[k].setAttribute('visibility', 'hidden'); return; }
+        dots[k].setAttribute('cx', X(q.t)); dots[k].setAttribute('cy', Y(q.v)); dots[k].setAttribute('visibility', 'visible');
+        const own = q.p !== headP ? ` <span style="color:var(--text-muted)">(${fmtPeriod(q.p, ind.id)})</span>` : '';
+        html += `<div class="row"><i style="background:${colorVar(s.i)}"></i>${s.name}${own}<b>${fmtVal(ind.id, q.v)}</b></div>`;
+      });
+      tip.innerHTML = `<div class="p">${fmtPeriod(headP, ind.id)}</div>` + html;
+      tip.style.display = 'block';
+      const hostW = host.clientWidth, sx = X(best) * (r.width / W);
+      tip.style.left = (sx + tip.offsetWidth + 14 > hostW ? sx - tip.offsetWidth - 10 : sx + 10) + 'px';
+      tip.style.top = '6px';
+    }
+    hit.addEventListener('mousemove', move);
+    hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); });
+  }
+
+  function prevObs(ind) {
+    // observation closest to 12 months before the latest one (searches all of the indicator's series)
+    const target = toTime(ind.latest.date) - 365.25 * 864e5;
+    let best = null;
+    ind.series.forEach(s => s.points.forEach(p => {
+      const d = Math.abs(toTime(p[0]) - target);
+      if (d < 46 * 864e5 && (!best || d < best.d)) best = { d, p };
+    }));
+    return best ? best.p : null;
+  }
+
+  function render() {
+    const data = window.DASHBOARD_DATA;
+    if (!data) { document.getElementById('status').textContent = 'No data file found - run refresh.ps1 first.'; return; }
+    const ok = data.refreshStatus === 'success';
+    document.getElementById('status').innerHTML = `
+      <div><span class="k">Last successful refresh</span><span class="v ${data.lastSuccessfulRefreshUtc ? 'ok' : 'bad'}">${fmtStamp(data.lastSuccessfulRefreshUtc)}</span></div>
+      <div><span class="k">Last refresh attempt</span><span class="v ${ok ? 'ok' : 'bad'}">${fmtStamp(data.lastRefreshAttemptUtc)} &middot; ${data.refreshStatus}</span></div>
+      <div><span class="k">Run ID</span><span class="v">${data.runId}</span></div>`;
+
+    const tiles = document.getElementById('tiles'); tiles.innerHTML = '';
+    const cards = document.getElementById('cards'); cards.innerHTML = '';
+    data.indicators.forEach(ind => {
+      const L = ind.latest, pv = L ? prevObs(ind) : null;
+      const delta = pv ? L.value - pv[2] : null;
+      const unitSmall = ind.id === 'audusd' ? '<small>US$</small>' : '';
+      tiles.insertAdjacentHTML('beforeend', `<div class="tile">
+        <div class="name">${ind.title}</div>
+        <div class="val">${L ? (L.value.toFixed(dec(ind.id)) + (ind.id === 'audusd' ? '' : '%')) : '–'}${unitSmall}</div>
+        <div class="sub">${L ? fmtPeriod(L.period, ind.id) : ''}${delta != null ? ' &middot; ' + (delta > 0 ? '+' : delta < 0 ? '−' : '±') + Math.abs(delta).toFixed(dec(ind.id)) + (ind.id === 'audusd' ? '' : ' pts') + ' vs ' + fmtPeriod(pv[1], ind.id) : ''}</div>
+      </div>`);
+
+      const card = document.createElement('section'); card.className = 'card';
+      const legend = ind.series.length > 1 || (ind.reference && ind.reference.type === 'band')
+        ? `<div class="legend">${ind.series.map((s, i) => `<span><i class="${s.kind === 'bar' ? 'bar' : ''}" style="background:${colorVar(i)}"></i>${s.name}</span>`).join('')}${ind.reference && ind.reference.type === 'band' ? `<span><i class="band"></i>${ind.reference.label}</span>` : ''}</div>` : '';
+      const rows = ind.series.map(s => s.points.slice(-12).reverse().map(p => `<tr><td>${s.name}</td><td>${fmtPeriod(p[1], ind.id)}</td><td>${p[2].toFixed(dec(ind.id) + 1)}</td></tr>`).join('')).join('');
+      card.innerHTML = `
+        <h2>${ind.title}</h2>
+        ${ind.status !== 'ok' ? `<div class="stale">Latest refresh of this series failed (${ind.error}); showing data from ${fmtStamp(ind.lastSuccessUtc)}.</div>` : ''}
+        <div class="headline"><b>${L ? fmtVal(ind.id, L.value) : '–'}</b>${ind.id === 'audusd' ? ' US$ per A$1' : ''} ${L && /^\d{4}-\d{2}-\d{2}$/.test(L.period) ? 'on' : 'in'} ${L ? fmtPeriod(L.period, ind.id) : '–'}</div>
+        ${legend}
+        <div class="chart"></div>
+        <dl class="meta">
+          <dt>Units</dt><dd>${ind.units}${ind.adjustment && ind.adjustment !== 'Not applicable' ? ' &middot; ' + ind.adjustment : ''}</dd>
+          ${ind.quotation ? `<dt>Quotation</dt><dd>${ind.quotation}</dd>` : ''}
+          <dt>Frequency</dt><dd>${ind.frequency}</dd>
+          <dt>Latest obs.</dt><dd>${L ? fmtPeriod(L.period, ind.id) + ' (' + L.series + ')' : '–'}${ind.rbaPublicationDate ? ' &middot; RBA table published ' + ind.rbaPublicationDate : ''}</dd>
+          <dt>Source</dt><dd><a href="${ind.sourcePage}" target="_blank" rel="noopener">${ind.source}</a></dd>
+          <dt>Series</dt><dd>${ind.seriesKey}</dd>
+          <dt>Transform</dt><dd>${ind.transformation}</dd>
+        </dl>
+        <details><summary>Show latest observations as a table</summary><table><thead><tr><th>Series</th><th>Period</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+      cards.appendChild(card);
+      renderChart(card.querySelector('.chart'), ind, data);
+    });
+  }
+
+  document.querySelectorAll('.controls button').forEach(b => b.addEventListener('click', () => {
+    range = b.dataset.range;
+    document.querySelectorAll('.controls button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    render();
+  }));
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+
+  function loadData() {
+    const s = document.createElement('script');
+    s.src = 'data/data.js?t=' + Date.now();
+    s.onload = () => { render(); s.remove(); };
+    s.onerror = () => { document.getElementById('status').textContent = 'Could not load data/data.js - run refresh.ps1 first.'; };
+    document.head.appendChild(s);
+  }
+  loadData();
+  setInterval(loadData, 15 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
