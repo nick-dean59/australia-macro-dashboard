@@ -1,4 +1,4 @@
-﻿F2 CAPITAL MARKET YIELDS – GOVERNMENT BONDS
+F2 CAPITAL MARKET YIELDS – GOVERNMENT BONDS
 Title,Australian Government 2 year bond,Australian Government 3 year bond,Australian Government 5 year bond,Australian Government 10 year bond,Australian Government Indexed Bond
 Description,"Yields on Australian government bonds, interpolated, 2 years maturity","Yields on Australian government bonds, interpolated, 3 years maturity","Yields on Australian government bonds, interpolated, 5 years maturity","Yields on Australian government bonds, interpolated, 10 years maturity","Yields on Australian government indexed bonds, interpolated, 10 years maturity"
 Frequency,Daily,Daily,Daily,Daily,Daily
