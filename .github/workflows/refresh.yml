@@ -1,0 +1,26 @@
+# Optional cloud alternative to Task Scheduler: push this folder to a GitHub repo,
+# enable GitHub Pages (Settings > Pages > Deploy from branch: main, / root),
+# and this workflow refreshes the data twice a day and commits it, so the Pages site updates itself.
+name: Refresh dashboard data
+on:
+  schedule:
+    - cron: '0 3,13 * * *'   # 03:00 and 13:00 UTC = 2 pm and midnight Sydney (AEDT), after ABS 11:30 am releases
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run refresh
+        shell: pwsh
+        run: ./refresh.ps1 -TriggeredBy github-actions
+      - name: Commit updated data and log
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data logs
+          git commit -m "Data refresh $(date -u +%Y-%m-%dT%H:%MZ)" || echo "No changes to commit"
+          git push
