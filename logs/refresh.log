@@ -70,3 +70,12 @@
 2026-12-04 04:03:51 +00:00  [20261204T040341Z]  OK    bond10  latest 2026-12-02 = 4.917 (10-year yield)  obs=3002
 2026-12-04 04:03:52 +00:00  [20261204T040341Z]  OK    audusd  latest 2026-12-03 = 0.662 (Daily, since latest month-end)  obs=146
 2026-12-04 04:03:52 +00:00  [20261204T040341Z]  Refresh finished: 7 ok, 0 failed, 11s. Status: success
+2026-12-04 21:25:57 +00:00  [20261204T212557Z]  Refresh started (sample from 2015-01-01, triggered by: github-actions)
+2026-12-04 21:25:59 +00:00  [20261204T212557Z]  OK    gdp     latest 2026-Q3 = 1.91 (Year-ended)  obs=94
+2026-12-04 21:26:02 +00:00  [20261204T212557Z]  OK    cpi     latest 2026-10 = 4.9 (Monthly CPI)  obs=62
+2026-12-04 21:26:03 +00:00  [20261204T212557Z]  OK    unemp   latest 2026-10 = 4.86483265 (Unemployment rate)  obs=142
+2026-12-04 21:26:04 +00:00  [20261204T212557Z]  OK    wpi     latest 2026-Q3 = 3.5 (WPI, year-ended)  obs=47
+2026-12-04 21:26:05 +00:00  [20261204T212557Z]  OK    cash    latest 2026-12-03 = 4.85 (Cash rate target)  obs=3020
+2026-12-04 21:26:06 +00:00  [20261204T212557Z]  OK    bond10  latest 2026-12-02 = 4.917 (10-year yield)  obs=3002
+2026-12-04 21:26:06 +00:00  [20261204T212557Z]  OK    audusd  latest 2026-12-04 = 0.6604 (Daily, since latest month-end)  obs=147
+2026-12-04 21:26:06 +00:00  [20261204T212557Z]  Refresh finished: 7 ok, 0 failed, 9.1s. Status: success
