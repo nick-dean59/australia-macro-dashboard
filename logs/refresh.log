@@ -430,3 +430,12 @@
 2026-12-28 23:18:01 +00:00  [20261228T231650Z]  OK    bond10  latest 2026-12-16 = 4.668 (10-year yield)  obs=3012
 2026-12-28 23:18:02 +00:00  [20261228T231650Z]  OK    audusd  latest 2026-12-24 = 0.6519 (Daily, since latest month-end)  obs=161
 2026-12-28 23:18:02 +00:00  [20261228T231650Z]  Refresh finished: 3 ok, 4 failed, 71.5s. Status: partial: 4 of 7 series failed
+2026-12-29 10:41:03 +00:00  [20261229T104103Z]  Refresh started (sample from 2015-01-01, triggered by: github-actions)
+2026-12-29 10:41:21 +00:00  [20261229T104103Z]  FAIL  gdp     Response status code does not indicate success: 503 (Service Temporarily Unavailable).
+2026-12-29 10:41:38 +00:00  [20261229T104103Z]  FAIL  cpi     Response status code does not indicate success: 503 (Service Temporarily Unavailable).
+2026-12-29 10:41:54 +00:00  [20261229T104103Z]  FAIL  unemp   Response status code does not indicate success: 503 (Service Temporarily Unavailable).
+2026-12-29 10:42:11 +00:00  [20261229T104103Z]  FAIL  wpi     Response status code does not indicate success: 503 (Service Temporarily Unavailable).
+2026-12-29 10:42:12 +00:00  [20261229T104103Z]  OK    cash    latest 2026-12-24 = 4.85 (Cash rate target)  obs=3035
+2026-12-29 10:42:13 +00:00  [20261229T104103Z]  OK    bond10  latest 2026-12-23 = 4.823 (10-year yield)  obs=3017
+2026-12-29 10:42:13 +00:00  [20261229T104103Z]  OK    audusd  latest 2026-12-29 = 0.651 (Daily, since latest month-end)  obs=162
+2026-12-29 10:42:13 +00:00  [20261229T104103Z]  Refresh finished: 3 ok, 4 failed, 70.5s. Status: partial: 4 of 7 series failed
